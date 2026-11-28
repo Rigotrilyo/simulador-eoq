@@ -1,5 +1,4 @@
 import hashlib
-
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
@@ -101,13 +100,44 @@ st.header("Resultados por ciudad")
 for ciudad, pestana in zip(CIUDADES, st.tabs(CIUDADES)):
     with pestana:
         r = resultados[ciudad]
-        st.subheader("Parámetros de inventario")
-        st.dataframe(pd.DataFrame({p: r[p]["parametros"] for p in politicas}))
-
-        st.subheader("Demanda Monte Carlo compartida")
-        st.line_chart(r["demanda"].set_index("Día")["Demanda"])
-        with st.expander("Distribución empírica de demanda"):
-            st.dataframe(r["frecuencias"])
+        nombre_sistema= (
+            "Mejor Monte Carlo"
+            if "Mejor Monte Carlo" in r
+            else "Modelo EOQ"
+        )
+        sistema=r[nombre_sistema]
+        usuario=r["Usuario"]
+        st.subheader(f"Tu propuesta frente al sistema: {nombre_sistema}")
+        comparacion=pd.DataFrame({
+            "Tu propuesta": {
+                "Q (unidades)": usuario["parametros"]["Q"],
+                "SS (unidades)": usuario["parametros"]["SS"],
+                "ROP (unidades)": usuario["parametros"]["ROP"],
+                "Costo total ($)": usuario["indicadores"]["Costo total"],
+                "Servicio (%)": usuario["indicadores"]["Nivel de servicio (%)"],
+            },
+            "Sistema": {
+                "Q (unidades)": sistema["parametros"]["Q"],
+                "SS (unidades)": sistema["parametros"]["SS"],
+                "ROP (unidades)": sistema["parametros"]["ROP"],
+                "Costo total ($)": sistema["indicadores"]["Costo total"],
+                "Servicio (%)": sistema["indicadores"]["Nivel de servicio (%)"],
+            },
+        })
+        comparacion["Sistema - usuario"] = (
+            comparacion["Sistema"] - comparacion["Tu propuesta"]
+        )
+        st.dataframe(comparacion.round(2))
+        ahorro=(
+            usuario["indicadores"]["Costo total"]
+            - sistema["indicadores"]["Costo total"]
+        )
+        st.metric("Ahorro del sistema frente a tu propuesta", f"${ahorro:,.2f}")
+        st.caption(
+            "Ahorro positivo. El sistema costó menos."
+            "Ahorro negativo: tu propuesta costó menos"
+            "La diferencia de servicio se expresa en puntos porcentuales"
+        )
 
         st.subheader("Evolución del inventario")
         fig, ejes = plt.subplots(2, 1, figsize=(10, 6), sharex=True)
